@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>관측 현업용 현천코드($w_w$) 산출 가이드</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-main: #e0e0e0;
+            --text-sub: #b0b0b0;
+            --accent: #bb86fc;
+            --primary: #03dac6;
+            --danger: #cf6679;
+            --border: #333;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            max-width: 900px;
+            margin: 0 auto;
+            /* [중요] 결과창이 하단을 가리지 않도록 충분한 여백 추가 */
+            padding: 20px 20px 180px 20px; 
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary);
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 15px;
+        }
+
+        /* 탭 스타일 */
+        .category-tabs { display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; }
+        .tab-btn {
+            background: var(--card-bg); border: 1px solid var(--border); color: var(--text-sub);
+            padding: 12px 20px; border-radius: 8px; cursor: pointer; white-space: nowrap; font-weight: bold;
+        }
+        .tab-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+        /* 컨테이너 */
+        .control-panel { background: var(--card-bg); padding: 20px; border-radius: 12px; min-height: 300px; }
+        .hidden { display: none; }
+        .group-title { display: block; margin-bottom: 10px; color: var(--primary); font-weight: bold; margin-top: 20px; }
+        
+        /* 라디오 그리드 */
+        .radio-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px;
+        }
+
+        input[type="radio"], input[type="checkbox"] { display: none; }
+
+        /* 라벨 (버튼) 스타일 */
+        .btn-label {
+            background: #2c2c2c; padding: 15px 10px; border-radius: 8px; text-align: center;
+            cursor: pointer; position: relative; border: 1px solid transparent; transition: 0.2s;
+            display: flex; justify-content: center; align-items: center; min-height: 50px;
+            word-break: keep-all; line-height: 1.3;
+        }
+        .btn-label:hover { background: #3d3d3d; }
+        input:checked + .btn-label { background: var(--primary); color: #000; font-weight: bold; border-color: var(--primary); }
+        .danger-zone input:checked + .btn-label { background: var(--danger); color: #fff; }
+
+        /* 물음표 버튼 스타일 */
+        .help-icon {
+            position: absolute; top: -8px; right: -8px;
+            width: 22px; height: 22px; border-radius: 50%;
+            background: #555; color: #fff; border: 1px solid #fff;
+            font-size: 13px; line-height: 20px; text-align: center;
+            cursor: help; z-index: 10; font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+        .help-icon:hover { background: var(--accent); color: #000; border-color: var(--accent); }
+        
+        /* 모달 (팝업) 스타일 */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 100; display: none;
+            justify-content: center; align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: #252525; padding: 25px; border-radius: 12px; max-width: 500px; width: 90%;
+            border: 1px solid var(--accent); position: relative; max-height: 85vh; overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+        }
+        .modal-close {
+            position: absolute; top: 15px; right: 20px; font-size: 2rem; cursor: pointer; color: #fff;
+        }
+        .modal-img {
+            width: 100%; height: auto; border-radius: 8px; margin-top: 15px; border: 1px solid #444;
+            min-height: 200px; background: #000; object-fit: contain;
+        }
+        .modal-title { color: var(--accent); margin-top: 0; padding-right: 30px;}
+        .modal-desc { line-height: 1.6; color: #ddd; margin-top: 10px; font-size: 1rem; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 0.8rem; margin-right: 5px; vertical-align: middle;}
+        .badge-wmo { background: #3498db; color: white; }
+
+        /* 결과창 */
+        .result-box {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 800px; background: rgba(18, 18, 18, 0.95);
+            border: 2px solid var(--accent); border-radius: 15px; padding: 15px 30px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.8); z-index: 50;
+            backdrop-filter: blur(10px);
+        }
+        .result-code { font-size: 3rem; font-weight: 800; color: var(--accent); min-width: 100px; text-align: center;}
+        .result-text { text-align: left; margin-left: 20px; flex-grow: 1; }
+        .logic-text { font-size: 0.85rem; color: #888; margin-top: 5px; }
+
+    </style>
+</head>
+<body>
+
+    <h1>🌩️ 기상청 현천코드($w_w$) 산출 가이드</h1>
+
+    <div class="category-tabs">
+        <button class="tab-btn active" onclick="showTab('precip')">1. 강수 및 뇌전</button>
+        <button class="tab-btn" onclick="showTab('obscure')">2. 시정장애 (안개/먼지)</button>
+        <button class="tab-btn" onclick="showTab('past')">3. 과거/기타</button>
+    </div>
+
+    <div id="tab-precip" class="control-panel">
+        <div class="group-title">⚡ 특이 기상</div>
+        <div class="radio-grid danger-zone">
+            <div>
+                <input type="checkbox" id="ts_active" onchange="calculate()">
+                <label for="ts_active" class="btn-label">
+                    뇌전 (TS)
+                    <span class="help-icon" onclick="openHelp(event, 'ts')">?</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="group-title">💧 강수 형태 (Main)</div>
+        <div class="radio-grid">
+            <div>
+                <input type="radio" name="ptype" id="p_none" value="none" checked onchange="calculate()">
+                <label for="p_none" class="btn-label">없음</label>
+            </div>
+            <div>
+                <input type="radio" name="ptype" id="p_rain" value="rain" onchange="calculate()">
+                <label for="p_rain" class="btn-label">비 (Rain)<span class="help-icon" onclick="openHelp(event, 'rain')">?</span></label>
+            </div>
+            <div>
+                <input type="radio" name="ptype" id="p_snow" value="snow" onchange="calculate()">
+                <label for="p_snow" class="btn-label">눈 (Snow)<span class="help-icon" onclick="openHelp(event, 'snow')">?</span></label>
+            </div>
+            <div>
+                <input type="radio" name="ptype" id="p_sleet" value="sleet" onchange="calculate()">
+                <label for="p_sleet" class="btn-label">진눈깨비<span class="help-icon" onclick="openHelp(event, 'sleet')">?</span></label>
+            </div>
+        </div>
+
+        <div class="group-title">❄️ 특수 고체/결빙 강수 (상세)</div>
+        <div class="radio-grid">
+            <div><input type="radio" name="ptype_sub" id="ps_none" value="none" checked onchange="calculate()"><label for="ps_none" class="btn-label">해당 없음</label></div>
+            <div><input type="radio" name="ptype_sub" id="ps_hail" value="hail" onchange="calculate()"><label for="ps_hail" class="btn-label">우박 (Hail)<span class="help-icon" onclick="openHelp(event, 'hail')">?</span></label></div>
+            <div><input type="radio" name="ptype_sub" id="ps_graupel" value="graupel" onchange="calculate()"><label for="ps_graupel" class="btn-label">싸락눈 (Graupel)<span class="help-icon" onclick="openHelp(event, 'graupel')">?</span></label></div>
+            <div><input type="radio" name="ptype_sub" id="ps_icepellet" value="icepellet" onchange="calculate()"><label for="ps_icepellet" class="btn-label">얼음싸라기<span class="help-icon" onclick="openHelp(event, 'icepellet')">?</span></label></div>
+            <div><input type="radio" name="ptype_sub" id="ps_snowgrain" value="snowgrain" onchange="calculate()"><label for="ps_snowgrain" class="btn-label">눈가루<span class="help-icon" onclick="openHelp(event, 'snowgrain')">?</span></label></div>
+            <div><input type="radio" name="ptype_sub" id="ps_diamond" value="diamond" onchange="calculate()"><label for="ps_diamond" class="btn-label">세빙 (Diamond Dust)<span class="help-icon" onclick="openHelp(event, 'diamond')">?</span></label></div>
+            <div><input type="radio" name="ptype_sub" id="ps_fzrain" value="fzrain" onchange="calculate()"><label for="ps_fzrain" class="btn-label">어는 비 (FZRA)<span class="help-icon" onclick="openHelp(event, 'fzrain')">?</span></label></div>
+        </div>
+
+        <div class="group-title">📊 강도 및 성질</div>
+        <div class="radio-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom:10px;">
+            <div><input type="radio" name="char" id="c_steady" value="steady" checked onchange="calculate()"><label for="c_steady" class="btn-label">층상형</label></div>
+            <div><input type="radio" name="char" id="c_showery" value="showery" onchange="calculate()"><label for="c_showery" class="btn-label">소나기성 (적운형)</label></div>
+        </div>
+        <div class="radio-grid" style="grid-template-columns: repeat(3, 1fr);">
+            <div><input type="radio" name="int" id="i_light" value="light" checked onchange="calculate()"><label for="i_light" class="btn-label">약함 (-)</label></div>
+            <div><input type="radio" name="int" id="i_mod" value="mod" onchange="calculate()"><label for="i_mod" class="btn-label">보통 ( )</label></div>
+            <div><input type="radio" name="int" id="i_heavy" value="heavy" onchange="calculate()"><label for="i_heavy" class="btn-label">강함 (+)</label></div>
+        </div>
+         <div class="group-title">⏳ 지속성</div>
+         <div class="radio-grid" style="grid-template-columns: repeat(2, 1fr); margin-top:10px;">
+            <div><input type="radio" name="cont" id="ct_cont" value="cont" checked onchange="calculate()"><label for="ct_cont" class="btn-label">연속 (Continuous)</label></div>
+            <div><input type="radio" name="cont" id="ct_int" value="int" onchange="calculate()"><label for="ct_int" class="btn-label">단속 (Intermittent)</label></div>
+        </div>
+    </div>
+
+    <div id="tab-obscure" class="control-panel hidden">
+        <div class="group-title">🌫️ 안개 (시정 1km 미만)</div>
+        <div class="radio-grid">
+            <div><input type="radio" name="fog_type" id="f_none" value="none" checked onchange="calculate()"><label for="f_none" class="btn-label">없음</label></div>
+            <div><input type="radio" name="fog_type" id="f_sky_vis" value="visible" onchange="calculate()"><label for="f_sky_vis" class="btn-label">하늘 보임</label></div>
+            <div><input type="radio" name="fog_type" id="f_sky_inv" value="invisible" onchange="calculate()"><label for="f_sky_inv" class="btn-label">하늘 안 보임</label></div>
+             <div><input type="checkbox" id="f_ice" onchange="calculate()"><label for="f_ice" class="btn-label">빙무 (Ice Fog)<span class="help-icon" onclick="openHelp(event, 'icefog')">?</span></label></div>
+        </div>
+        <div class="group-title">안개 변화 경향 (지난 1시간)</div>
+        <div class="radio-grid">
+            <div><input type="radio" name="fog_trend" id="ft_no" value="no" checked onchange="calculate()"><label for="ft_no" class="btn-label">변화 없음</label></div>
+            <div><input type="radio" name="fog_trend" id="ft_thinner" value="thinner" onchange="calculate()"><label for="ft_thinner" class="btn-label">얇아짐</label></div>
+            <div><input type="radio" name="fog_trend" id="ft_thicker" value="thicker" onchange="calculate()"><label for="ft_thicker" class="btn-label">두꺼워짐</label></div>
+        </div>
+
+        <div class="group-title">🌪️ 먼지 및 기타 현상</div>
+        <div class="radio-grid">
+            <div><input type="radio" name="litho" id="l_none" value="none" checked onchange="calculate()"><label for="l_none" class="btn-label">없음</label></div>
+            <div><input type="radio" name="litho" id="l_mist" value="mist" onchange="calculate()"><label for="l_mist" class="btn-label">박무 (Mist)<span class="help-icon" onclick="openHelp(event, 'mist')">?</span></label></div>
+            <div><input type="radio" name="litho" id="l_haze" value="haze" onchange="calculate()"><label for="l_haze" class="btn-label">연무 (Haze)<span class="help-icon" onclick="openHelp(event, 'haze')">?</span></label></div>
+            <div><input type="radio" name="litho" id="l_hwangsa" value="hwangsa" onchange="calculate()"><label for="l_hwangsa" class="btn-label">황사<span class="help-icon" onclick="openHelp(event, 'hwangsa')">?</span></label></div>
+            <div><input type="radio" name="litho" id="l_smoke" value="smoke" onchange="calculate()"><label for="l_smoke" class="btn-label">연기</label></div>
+             <div><input type="checkbox" id="l_drifting" onchange="calculate()"><label for="l_drifting" class="btn-label">눈 날림 (Blowing)<span class="help-icon" onclick="openHelp(event, 'blowing')">?</span></label></div>
+        </div>
+    </div>
+
+    <div id="tab-past" class="control-panel hidden">
+        <div class="group-title">🕒 과거 1시간 현상 (현재는 그침)</div>
+        <div class="radio-grid">
+             <div><input type="radio" name="past_w" id="pw_none" value="none" checked onchange="calculate()"><label for="pw_none" class="btn-label">없음</label></div>
+             <div><input type="radio" name="past_w" id="pw_rain" value="rain" onchange="calculate()"><label for="pw_rain" class="btn-label">비</label></div>
+             <div><input type="radio" name="past_w" id="pw_snow" value="snow" onchange="calculate()"><label for="pw_snow" class="btn-label">눈</label></div>
+             <div><input type="radio" name="past_w" id="pw_fog" value="fog" onchange="calculate()"><label for="pw_fog" class="btn-label">안개</label></div>
+             <div><input type="radio" name="past_w" id="pw_ts" value="ts" onchange="calculate()"><label for="pw_ts" class="btn-label">뇌전</label></div>
+        </div>
+    </div>
+
+    <div class="result-box">
+        <div id="result_code" class="result-code">00</div>
+        <div class="result-text">
+            <div id="result_desc" style="font-size: 1.5rem; font-weight:bold; color:white;">기상 현상 없음</div>
+            <div id="result_logic" class="logic-text">입력 대기 중...</div>
+        </div>
+    </div>
+
+    <div id="helpModal" class="modal-overlay" onclick="closeHelp(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <span class="modal-close" onclick="closeHelp(event)">&times;</span>
+            <h2 id="modalTitle" class="modal-title">제목</h2>
+            <div id="modalDesc" class="modal-desc">설명</div>
+            <img id="modalImg" class="modal-img" src="" alt="이미지를 불러올 수 없습니다." onerror="this.style.display='none';">
+            <p style="color:#666; font-size:0.8rem; margin-top:5px;">※ 회사 내부망에서는 이미지가 보이지 않을 수 있습니다. (외부망 차단 시)</p>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. 현상별 상세 데이터 (이미지 링크 수정됨) ---
+        // ※ 이미지는 Wikimedia Commons의 공개 URL을 사용했습니다.
+        const helpData = {
+            ts: {
+                title: "뇌전 (Thunderstorm)",
+                desc: "<span class='badge badge-wmo'>정의</span> 뇌전은 번개와 천둥을 동반한 급격한 방전 현상.<br>관측소에서 천둥 소리가 들리면, 강수 유무와 상관없이 뇌전으로 기록함. 지난 15분 이내에 천둥이 들렸다면 현재일기에 뇌전 코드를 우선 적용.",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/61/Thunderstorm_near_Oulu%2C_Finland.jpg/640px-Thunderstorm_near_Oulu%2C_Finland.jpg"
+            },
+            rain: {
+                title: "비 (Rain)",
+                desc: "액체 상태의 물방울이 지면으로 떨어지는 현상. 지름이 0.5mm 이상이거나, 이보다 작더라도 넓게 퍼져 떨어지는 경우.",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/Rain_at_Bowen_Vale.jpg/640px-Rain_at_Bowen_Vale.jpg"
+            },
+            snow: {
+                title: "눈 (Snow)",
+                desc: "얼음 결정(육각형 등)이 단독으로, 혹은 뭉쳐서 떨어지는 현상.",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Snowflakes_macro_photography.jpg/640px-Snowflakes_macro_photography.jpg"
+            },
+            sleet: {
+                title: "진눈깨비 (Rain and Snow Mixed)",
+                desc: "비와 눈이 섞여 내리거나, 눈이 녹아 반쯤 물이 된 상태로 내리는 현상. 지면 부근 기온이 0℃ 내외일 때 주로 발생. 닿으면 '탁(비)' 하는 것과 '철퍽(눈)' 하는 것이 섞여 있음.",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Sleet_on_the_ground.jpg/640px-Sleet_on_the_ground.jpg"
+            },
+            hail: {
+                title: "우박 (Hail)",
+                desc: "지름 5mm 이상의 얼음덩어리. 주로 적란운에서 발생하며 뇌전을 동반하는 경우가 많음. (5mm 미만은 싸락눈)",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Hail_Richmond_Hill.jpg/640px-Hail_Richmond_Hill.jpg"
+            },
+            graupel: {
+                title: "싸락눈 (Snow Pellets)",
+                desc: "지름 2~5mm의 불투명한 흰색 얼음 입자. 눈 결정에 과냉각 물방울이 얼어붙어 생성됨. 땅에 떨어지면 잘 튀고 잘 부서짐. (스티로폼 알갱이 같음)",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Graupel_macro.jpg/640px-Graupel_macro.jpg"
+            },
+            icepellet: {
+                title: "얼음싸라기 (Ice Pellets)",
+                desc: "지름 5mm 미만의 투명/반투명한 얼음 알갱이. 빗방울이 낙하 도중 다시 얼거나, 싸락눈이 녹다 다시 얼어서 발생. 땅에 떨어져도 잘 안 깨지고 '타닥' 소리가 남.",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Ice_pellets_on_ground.jpg/640px-Ice_pellets_on_ground.jpg"
+            },
+            snowgrain: {
+                title: "눈가루 (Snow Grains)",
+                desc: "지름 1mm 미만의 아주 작은 불투명한 얼음 입자. 층운에서 내리며, 땅에 떨어져도 튀지 않음. (액체인 이슬비의 고체 버전)",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Snow_grains.jpg/640px-Snow_grains.jpg"
+            },
+            diamond: {
+                title: "세빙 (Diamond Dust)",
+                desc: "구름 없는 맑은 하늘에서 미세한 얼음 결정이 천천히 떨어지는 현상. 햇빛을 받아 반짝임. 극저온(-10℃ 이하)에서 발생.",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f6/Diamond_dust_in_pillar.jpg/640px-Diamond_dust_in_pillar.jpg"
+            },
+            fzrain: {
+                title: "어는 비 (Freezing Rain)",
+                desc: "과냉각된 물방울이 지면이나 물체에 닿자마자 얼어붙는 현상. 투명한 얼음층(Glaze)을 형성하여 매우 위험함.",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/Freezing_Rain_on_Branches.jpg/640px-Freezing_Rain_on_Branches.jpg"
+            },
+            mist: {
+                title: "박무 (Mist)",
+                desc: "미세한 물방울이 떠 있어 시정이 1km 이상 10km 미만인 상태. 상대습도가 비교적 높음 (보통 80% 이상).",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d6/Mist_over_lake.jpg/640px-Mist_over_lake.jpg"
+            },
+            haze: {
+                title: "연무 (Haze)",
+                desc: "건조한 미세 입자(먼지, 매연 등)로 인해 시정이 나빠진 상태. 배경이 우윳빛이나 누런색으로 보임. 상대습도가 낮음.",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/Haze_in_Kuala_Lumpur.jpg/640px-Haze_in_Kuala_Lumpur.jpg"
+            },
+            hwangsa: {
+                title: "황사 (Dust Storm)",
+                desc: "바람에 의해 불려 올라간 다량의 모래나 먼지가 대기 중에 퍼져 있는 현상. 하늘이 황갈색으로 보임.",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Sandstorm_in_Al_Asad%2C_Iraq.jpg/640px-Sandstorm_in_Al_Asad%2C_Iraq.jpg"
+            },
+            icefog: {
+                title: "빙무 (Ice Fog)",
+                desc: "대기 중의 수증기가 바로 얼음 결정으로 변해 떠 있는 안개. 기온이 극히 낮을 때(-30℃ 이하) 발생하며 햇빛에 반짝임.",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Ice_fog_in_Fairbanks.jpg/640px-Ice_fog_in_Fairbanks.jpg"
+            },
+            blowing: {
+                title: "눈 날림 (Blowing/Drifting Snow)",
+                desc: "쌓인 눈이 강한 바람에 의해 공중으로 날리는 현상. 눈높이 이상까지 날리면 Blowing(38), 낮으면 Drifting(36).",
+                img: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/Blowing_snow_Antarctica.jpg/640px-Blowing_snow_Antarctica.jpg"
+            }
+        };
+
+        // --- 2. 기능 스크립트 ---
+        function showTab(tabName) {
+            document.querySelectorAll('.control-panel').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tabName).classList.remove('hidden');
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        // 도움말 열기
+        function openHelp(e, key) {
+            e.stopPropagation(); // 라디오 버튼 클릭 방지
+            const data = helpData[key];
+            if(!data) return;
+
+            document.getElementById('modalTitle').innerText = data.title;
+            document.getElementById('modalDesc').innerHTML = data.desc;
+            
+            const imgEl = document.getElementById('modalImg');
+            imgEl.style.display = 'block'; // 에러로 숨겨졌을 수도 있으니 다시 보임 처리
+            imgEl.src = data.img;
+
+            document.getElementById('helpModal').style.display = 'flex';
+        }
+
+        // 도움말 닫기
+        function closeHelp(e) {
+            document.getElementById('helpModal').style.display = 'none';
+        }
+
+        // 계산 로직 (기존 Ver 2.0과 동일한 Expert 로직)
+        function calculate() {
+            // [변수 수집 부분은 동일]
+            const ts = document.getElementById('ts_active').checked;
+            const pTypeMain = document.querySelector('input[name="ptype"]:checked').value;
+            const pTypeSub = document.querySelector('input[name="ptype_sub"]:checked').value;
+            const char = document.querySelector('input[name="char"]:checked').value;
+            const int = document.querySelector('input[name="int"]:checked').value;
+            const cont = document.querySelector('input[name="cont"]:checked').value;
+            const fogType = document.querySelector('input[name="fog_type"]:checked').value;
+            const fogTrend = document.querySelector('input[name="fog_trend"]:checked').value;
+            const iceFog = document.getElementById('f_ice').checked;
+            const litho = document.querySelector('input[name="litho"]:checked').value;
+            const snowBlowing = document.getElementById('l_drifting').checked;
+            const pastW = document.querySelector('input[name="past_w"]:checked').value;
+
+            let code = "00";
+            let desc = "기상 현상 없음";
+            let logic = "기본값";
+
+            // [로직 구현 부분]
+            if (ts) {
+                if (litho === 'hwangsa') { code = "98"; desc = "뇌전 + 먼지폭풍"; }
+                else if (pTypeSub === 'hail') { code = (int === 'heavy') ? "99" : "96"; desc = "뇌전 + 우박"; }
+                else if (pTypeSub !== 'none') { code = "95"; desc = "뇌전 + 특수강수"; }
+                else if (pTypeMain !== 'none') {
+                    if (pTypeMain === 'rain' && int === 'heavy') { code = "97"; desc = "뇌전 + 강한 비"; }
+                    else { code = "95"; desc = "뇌전 + 비/눈"; }
+                } else { code = "17"; desc = "뇌전 (강수없음)"; }
+                logic = "뇌전 우선";
+            } else if (char === 'showery' && (pTypeMain !== 'none' || pTypeSub !== 'none')) {
+                // 소나기성 로직
+                 if (pTypeSub === 'hail') { code = (int === 'light') ? "89" : "90"; desc = "우박 (소나기성)"; }
+                 else if (pTypeSub === 'graupel') { code = (int === 'light') ? "87" : "88"; desc = "싸락눈 (소나기성)"; }
+                 else if (pTypeMain === 'snow') { code = (int === 'light') ? "85" : "86"; desc = "소나기성 눈"; }
+                 else if (pTypeMain === 'sleet') { code = (int === 'light') ? "83" : "84"; desc = "소나기성 진눈깨비"; }
+                 else { code = (int === 'light') ? "80" : (int === 'mod' ? "81" : "82"); desc = "소나기성 비"; }
+                 logic = "소나기성";
+            } else if (pTypeSub !== 'none') {
+                if (pTypeSub === 'icepellet') { code = "79"; desc = "얼음싸라기"; }
+                else if (pTypeSub === 'diamond') { code = "76"; desc = "세빙"; }
+                else if (pTypeSub === 'snowgrain') { code = "77"; desc = "눈가루"; }
+                else if (pTypeSub === 'fzrain') { code = (int === 'light') ? "66" : "67"; desc = "어는 비"; }
+                logic = "특수 강수";
+            } else if (pTypeMain !== 'none') {
+                if (pTypeMain === 'snow') {
+                    if (int === 'heavy') code = (cont === 'cont') ? "75" : "74";
+                    else if (int === 'mod') code = (cont === 'cont') ? "73" : "72";
+                    else code = (cont === 'cont') ? "71" : "70";
+                    desc = "눈";
+                } else if (pTypeMain === 'rain') {
+                    if (int === 'heavy') code = (cont === 'cont') ? "65" : "64";
+                    else if (int === 'mod') code = (cont === 'cont') ? "63" : "62";
+                    else code = (cont === 'cont') ? "61" : "60";
+                    desc = "비";
+                } else if (pTypeMain === 'sleet') {
+                     code = (int === 'light') ? "68" : "69"; desc = "진눈깨비";
+                }
+                logic = "층상형 강수";
+            } else if (fogType !== 'none') {
+                if (iceFog) { code = "49"; desc = "빙무"; }
+                else if (fogType === 'invisible') { code = (fogTrend === 'no') ? "45" : (fogTrend === 'thinner' ? "43" : "47"); desc = "안개 (하늘X)"; }
+                else { code = (fogTrend === 'no') ? "42" : (fogTrend === 'thinner' ? "41" : "46"); desc = "안개 (하늘O)"; }
+                logic = "안개";
+            } else if (litho !== 'none' || snowBlowing) {
+                if (snowBlowing) { code = "38"; desc = "눈 날림"; }
+                else if (litho === 'hwangsa') { code = "31"; desc = "황사"; }
+                else if (litho === 'mist') { code = "10"; desc = "박무"; }
+                else if (litho === 'haze') { code = "05"; desc = "연무"; }
+                logic = "시정장애";
+            } else if (pastW !== 'none') {
+                code = "20~29"; desc = "과거 현상"; 
+                logic = "과거";
+            }
+
+            document.getElementById('result_code').innerText = code;
+            document.getElementById('result_desc').innerText = desc;
+            document.getElementById('result_logic').innerText = "Logic: " + logic;
+        }
+
+        calculate();
+    </script>
+</body>
+</html>
